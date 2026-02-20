@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model LiteLLMLog {
+  id        Int      @id @default(autoincrement())
+  model     String
+  prompt    String
+  response  String
+  timestamp DateTime @default(now())
+}
+
+model Experiment {
+  id       Int    @id @default(autoincrement())
+  name     String
+  accuracy Float
+}
+
+model Customer {
+  id            String    @id @default(cuid())
+  customerId    String    @unique
+  tenure        Int
+  monthlyCharges Float
+  totalCharges   Float
+  churnRisk     Float?
+  churnPredicted Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  predictions   Prediction[]
+}
+
+model Prediction {
+  id            String    @id @default(cuid())
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [customerId], onDelete: Cascade)
+  modelVersion  String
+  riskScore     Float
+  prediction    Boolean
+  confidence    Float?
+  features      Json?
+  createdAt     DateTime  @default(now())
+  
+  @@index([customerId])
+  @@index([createdAt])
+}
+
+model ModelMetadata {
+  id              String   @id @default(cuid())
+  modelName       String   @unique
+  modelVersion    String
+  modelType       String
+  accuracy        Float?
+  precision       Float?
+  recall          Float?
+  f1Score         Float?
+  trainingDate    DateTime
+  deployedDate    DateTime?
+  active          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+}

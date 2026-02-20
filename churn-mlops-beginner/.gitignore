@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Project specific
+mlruns/
+.mlflow/
+api_usage.db
+*.log
+.env.local
+.env.*.local
+
+# Data files (keep only raw, exclude processed unless needed)
+data/processed/
+data/raw/*.csv
+
+# Models - INCLUDE churn_model.joblib
+!models/churn_model.joblib
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# OS
+Thumbs.db
+.DS_Store
+
+/src/generated/prisma

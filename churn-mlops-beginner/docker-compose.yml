@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  litellm-proxy:
+    image: docker.litellm.ai/berriai/litellm:main-stable
+    container_name: litellm-proxy
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    environment:
+      # Authentication & Security
+      LITELLM_MASTER_KEY: "sk-1234"
+      LITELLM_SALT_KEY: "sk-1234567890abcdef"
+      LITELLM_HASH_KEY: "sk-1234567890abcdef"
+      
+      # Database Configuration - Ensures All Data is Persisted
+      DATABASE_URL: "postgresql://myuser:mypassword@postgres:5432/mydatabase"
+      STORE_MODEL_IN_DB: "True"
+      DATABASE_CONNECTION_POOL_SIZE: "10"
+      
+      # Logging & Monitoring
+      LITELLM_DROP_PARAMS: "True"
+      LITELLM_SET_VERBOSE: "True"
+      LITELLM_LOG: "INFO"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: --port 4000 --config /app/config.yaml
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    networks:
+      - ml-network
+
+  ml-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.ml-api
+    container_name: ml-api
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./models:/app/models:ro
+      - ./ml_api_wrapper.py:/app/ml_api_wrapper.py
+    environment:
+      WORKERS: "2"
+    networks:
+      - ml-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  postgres:
+    image: postgres:15
+    container_name: litellm-postgres
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: mydatabase
+      # Persistence settings
+      POSTGRES_INITDB_ARGS: "-c shared_buffers=256MB -c max_connections=100"
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ml-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myuser -d mydatabase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  ml-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

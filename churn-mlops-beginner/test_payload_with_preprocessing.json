@@ -1,0 +1,21 @@
+{
+  "gender": "Male",
+  "SeniorCitizen": 0,
+  "Partner": "Yes",
+  "Dependents": "No",
+  "tenure": 24,
+  "PhoneService": "Yes",
+  "PaperlessBilling": "Yes",
+  "MonthlyCharges": 65.85,
+  "TotalCharges": 1581.60,
+  "InternetService": "Fiber optic",
+  "OnlineSecurity": "No",
+  "OnlineBackup": "No",
+  "DeviceProtection": "No",
+  "TechSupport": "No",
+  "StreamingTV": "No",
+  "StreamingMovies": "No",
+  "Contract": "One year",
+  "PaymentMethod": "Electronic check",
+  "MultipleLines": "Yes"
+}
