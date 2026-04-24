@@ -1,0 +1,60 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Set pip timeout and disable cache
+ENV PIP_DEFAULT_TIMEOUT=600 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libgomp1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install all dependencies in one layer (more efficient)
+RUN pip install --no-cache-dir \
+    numpy==1.26.4 \
+    pandas==2.3.3 \
+    scikit-learn==1.8.0 \
+    xgboost==2.0.3 \
+    joblib \
+    fastapi \
+    uvicorn[standard] \
+    pydantic \
+    requests \
+    python-dotenv \
+    python-multipart \
+    pillow \
+    nltk \
+    scipy \
+    matplotlib \
+    easyocr \
+    paddleocr \
+    paddlepaddle==3.2.2
+
+# Install torch and transformers
+RUN pip install --no-cache-dir \
+    torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir transformers==4.30.0
+
+# Copy application
+COPY ml_api_wrapper.py .
+COPY models/ ./models/
+COPY data/ ./data/
+
+# Verify models exist
+RUN ls -la /app/models/ && ls -la /app/
+
+# Expose port
+EXPOSE 8001
+
+#Start application
+CMD ["uvicorn", "ml_api_wrapper:app", "--host", "0.0.0.0", "--port", "8001"]
+
+# Health check
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=10 \
+    CMD python -c "import requests; r=requests.get('http://localhost:8001/health'); exit(0 if str(r.status_code).startswith('2') or str(r.status_code) == '503' else 1)" || exit 1

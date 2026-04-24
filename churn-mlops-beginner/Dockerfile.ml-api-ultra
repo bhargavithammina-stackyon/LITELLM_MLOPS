@@ -1,0 +1,47 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PIP_DEFAULT_TIMEOUT=600 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    TORCH_HOME=/tmp/torch
+
+# Install system dependencies for all packages (PyTorch, Paddle, OpenCV, etc)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    git \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install numpy first (critical for compatibility with pickled models)
+RUN pip install --no-cache-dir numpy==1.26.4
+
+# Copy and install ALL requirements with all dependencies (torch, paddle, transformers, etc)
+COPY requirements-minimal.txt .
+RUN pip install --no-cache-dir -r requirements-minimal.txt
+
+# Force reinstall numpy to ensure correct version
+RUN pip install --force-reinstall --no-cache-dir numpy==1.26.4
+
+# Copy application code
+COPY ml_api_wrapper.py .
+
+# Copy models and data
+COPY models/ ./models/
+COPY data/ ./data/
+
+# Pre-warm by touching files
+RUN ls -la ./models/ 2>/dev/null || true
+
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
+    CMD curl -f http://localhost:8001/health || exit 1
+
+CMD ["python", "-u", "ml_api_wrapper.py"]

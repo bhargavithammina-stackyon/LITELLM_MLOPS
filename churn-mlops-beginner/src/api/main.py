@@ -10,11 +10,17 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from fastapi import FastAPI, HTTPException, Depends, Request, Query
+# Also add Document Classification folder to path
+doc_class_path = project_root / "Document_classificatin_extraction"
+if doc_class_path.exists():
+    sys.path.insert(0, str(doc_class_path))
+
+from fastapi import FastAPI, HTTPException, Depends, Request, Query, UploadFile, File, status
+from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import LabelEncoder
@@ -23,6 +29,19 @@ from pathlib import Path
 import requests
 import json
 import os
+import time
+import tempfile
+import logging
+from typing import Optional, List, Dict
+from datetime import datetime, timezone
+
+# Configure logging FIRST before any imports that might use it
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - [%(levelname)s] - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
 
 from src.api.auth import (
     AuthorizedUser,
@@ -32,6 +51,25 @@ from src.api.auth import (
     get_rate_limit_for_user,
     get_rate_limit_key
 )
+
+# Document Classification Imports
+try:
+    # First try direct imports (when running from churn-mlops-beginner)
+    from Document_classificatin_extraction.extractor import extract_text
+    from Document_classificatin_extraction.classifier import classify_text
+    logger.info("✓ Document classification modules imported successfully")
+except (ImportError, ModuleNotFoundError):
+    try:
+        # Try package-style imports (when run as src.api.main)
+        from src.Document_classificatin_extraction.extractor import extract_text
+        from src.Document_classificatin_extraction.classifier import classify_text
+        logger.info("✓ Document classification modules imported successfully")
+    except (ImportError, ModuleNotFoundError) as e:
+        logger.warning(f"⚠️  Could not import document classification modules: {e}")
+        logger.warning("   Classification endpoints will not be available")
+        # Set to None so we can check availability later
+        extract_text = None
+        classify_text = None
 
 app = FastAPI(
     title="Churn Prediction API",
@@ -124,6 +162,49 @@ class PredictionResponse(BaseModel):
     will_churn: bool
     churn_risk: str
     confidence: float
+
+
+# =============================================================================
+# DOCUMENT CLASSIFICATION MODELS
+# =============================================================================
+
+class DocumentClassificationRequest(BaseModel):
+    """Request model for document classification via file upload"""
+    confidence_threshold: float = Field(
+        default=0.05,
+        ge=0.0,
+        le=1.0,
+        description="Minimum confidence score (0-1) for classification"
+    )
+    classification_method: str = Field(
+        default="Auto (ML First)",
+        description="Classification method: 'Auto (ML First)', 'ML Only', 'Keyword Only'"
+    )
+
+
+class DocumentClassificationResponse(BaseModel):
+    """Response model for document classification results"""
+    status_code: int
+    message: str
+    timestamp: str
+    file_info: Dict
+    text_length: int
+    extracted_text: str
+    classification: Dict
+    processing_metrics: Dict
+
+
+# Supported file types for document classification
+SUPPORTED_FILE_TYPES = {
+    'txt': 'Text File',
+    'pdf': 'PDF Document',
+    'jpg': 'JPEG Image',
+    'jpeg': 'JPEG Image',
+    'png': 'PNG Image',
+    'bmp': 'BMP Image',
+    'gif': 'GIF Image',
+    'webp': 'WebP Image',
+}
 
 
 def preprocess_customer_input(customer_dict):
@@ -505,6 +586,369 @@ async def predict_batch(
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Batch prediction error: {str(e)}")
+
+
+# =============================================================================
+# DOCUMENT CLASSIFICATION ENDPOINTS
+# =============================================================================
+
+@app.post("/classify-document", response_model=DocumentClassificationResponse, tags=["Classification"])
+async def classify_document(
+    file: UploadFile = File(...),
+    confidence_threshold: float = 0.05,
+    classification_method: str = "Auto (ML First)",
+    current_user: AuthorizedUser = Depends(get_api_key_from_header)
+):
+    """
+    Classify a document by uploading a file (requires API key).
+    
+    Supports multiple file types:
+    - Text files (.txt)
+    - PDF documents (.pdf)
+    - Images (.jpg, .png, .bmp, .gif, .webp) with OCR
+    
+    The document text is extracted and classified into document types
+    using a hybrid ML and keyword-based approach.
+    
+    **Authentication**: Include X-API-KEY header with your API key
+    
+    Query Parameters:
+    - confidence_threshold: Minimum confidence (0-1) for classification (default: 0.05)
+    - classification_method: Method to use (default: 'Auto (ML First)')
+    
+    Returns:
+    - status_code: HTTP status code
+    - message: Operation result
+    - file_info: Uploaded file metadata
+    - extracted_text: Text extracted from document
+    - classification: Document type and confidence score
+    - processing_metrics: Performance timing and metrics
+    
+    Example:
+    ```bash
+    curl -X POST 'http://127.0.0.1:8000/classify-document' \\
+      -H "X-API-KEY: test-key-12345" \\
+      -F "file=@invoice.pdf" \\
+      -F "confidence_threshold=0.05"
+    ```
+    """
+    # Check permission - requires predict permission at minimum
+    if not check_permission(current_user, "predict"):
+        raise_forbidden()
+    
+    # Check if classification modules are available
+    if extract_text is None or classify_text is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document classification service not available. Classification modules not loaded."
+        )
+    
+    temp_path = None
+    start_time = time.time()
+    
+    try:
+        # ──────────────────────────── FILE VALIDATION ────────────────────────────
+        logger.info(f"📤 Classification request from user: {current_user.name}, file: {file.filename}")
+        
+        if not file.filename:
+            logger.warning("❌ No filename provided in classification request")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No filename provided"
+            )
+        
+        # Get file extension
+        file_ext = Path(file.filename).suffix.lstrip('.').lower()
+        allowed_types = list(SUPPORTED_FILE_TYPES.keys())
+        
+        if file_ext not in allowed_types:
+            logger.warning(f"❌ Unsupported file type: {file_ext}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported file type: .{file_ext}. Allowed: {', '.join(allowed_types)}"
+            )
+        
+        # Check file size (max 25MB)
+        file_content = await file.read()
+        file_size = len(file_content)
+        await file.seek(0)
+        MAX_SIZE_BYTES = 25 * 1024 * 1024
+        
+        if file_size > MAX_SIZE_BYTES:
+            logger.warning(f"❌ File too large: {file_size / 1024 / 1024:.1f}MB")
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File too large: {file_size / 1024 / 1024:.1f}MB. Maximum: 25MB"
+            )
+        
+        logger.info(f"✓ File validation passed: {file.filename} ({file_size / 1024:.1f}KB)")
+        
+        # ──────────────────────────── FILE SAVE & EXTRACTION ────────────────────────────
+        try:
+            # Save file temporarily
+            with tempfile.NamedTemporaryFile(suffix=f'.{file_ext}', delete=False) as tmp:
+                contents = await file.read()
+                tmp.write(contents)
+                temp_path = tmp.name
+            
+            logger.info(f"✓ File saved temporarily: {temp_path}")
+            
+            # Extract text from file
+            logger.info(f"🔍 Extracting text from {file.filename}")
+            extracted_text = extract_text(temp_path)
+            
+            if not extracted_text or not extracted_text.strip():
+                logger.error(f"❌ No text extracted from {file.filename}")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No text could be extracted from the document. Document may be empty or corrupted."
+                )
+            
+            text_length = len(extracted_text)
+            logger.info(f"✓ Text extraction successful: {text_length} characters")
+            
+        except HTTPException:
+            raise
+        except Exception as extract_err:
+            logger.error(f"❌ Text extraction error: {extract_err}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Text extraction failed: {str(extract_err)}"
+            )
+        
+        # ──────────────────────────── CLASSIFICATION ────────────────────────────
+        try:
+            logger.info(f"📊 Classifying document ({text_length} chars)")
+            
+            classification_result = classify_text(
+                text=extracted_text,
+                candidate_labels=None,
+                confidence_threshold=confidence_threshold,
+                classification_method=classification_method
+            )
+            
+            logger.info(
+                f"✓ Classification complete: {classification_result['label']} "
+                f"({classification_result['confidence']:.2%})"
+            )
+        
+        except Exception as class_err:
+            logger.error(f"❌ Classification failed: {class_err}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Document classification failed: {str(class_err)}"
+            )
+        
+        # ──────────────────────────── BUILD RESPONSE ────────────────────────────
+        processing_time = time.time() - start_time
+        
+        response = DocumentClassificationResponse(
+            status_code=status.HTTP_200_OK,
+            message="Document classified successfully",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            file_info={
+                "filename": file.filename,
+                "file_type": SUPPORTED_FILE_TYPES.get(file_ext, file_ext.upper()),
+                "size_bytes": file_size,
+                "size_kb": round(file_size / 1024, 2)
+            },
+            extracted_text=extracted_text,
+            text_length=text_length,
+            classification=classification_result,
+            processing_metrics={
+                "total_time_seconds": round(processing_time, 2),
+                "classification_method": classification_result.get('method', 'unknown'),
+                "confidence_score": classification_result['confidence'],
+                "user": current_user.name
+            }
+        )
+        
+        logger.info(f"✓✓ Document classification completed ({processing_time:.2f}s)")
+        return response
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Unexpected error in classify_document: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal server error: {str(e)}"
+        )
+    
+    finally:
+        # Clean up temporary file
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+                logger.debug(f"Cleaned up temporary file: {temp_path}")
+            except Exception as cleanup_err:
+                logger.warning(f"Failed to clean up temporary file: {cleanup_err}")
+
+
+@app.post("/classify-batch", tags=["Classification"])
+async def classify_batch(
+    files: List[UploadFile] = File(...),
+    confidence_threshold: float = 0.05,
+    classification_method: str = "Auto (ML First)",
+    current_user: AuthorizedUser = Depends(get_api_key_from_header)
+):
+    """
+    Classify multiple documents in a batch request (requires API key).
+    
+    Accepts up to 10 files for batch classification.
+    Each file is processed independently.
+    
+    **Authentication**: Include X-API-KEY header with your API key
+    
+    Parameters:
+    - files: Multiple document files (max 10)
+    - confidence_threshold: Minimum confidence (default: 0.05)
+    - classification_method: Classification method (default: 'Auto (ML First)')
+    
+    Returns:
+    - status_code: HTTP status (200 for success)
+    - message: Summary of batch processing
+    - batch_stats: Success/failure counts and timing
+    - results: Array of per-file classification results
+    
+    Example:
+    ```bash
+    curl -X POST 'http://127.0.0.1:8000/classify-batch' \\
+      -H "X-API-KEY: test-key-12345" \\
+      -F "files=@invoice.pdf" \\
+      -F "files=@contract.pdf"
+    ```
+    """
+    # Check permission
+    if not check_permission(current_user, "predict"):
+        raise_forbidden()
+    
+    # Check if classification modules are available
+    if extract_text is None or classify_text is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document classification service not available"
+        )
+    
+    start_time = time.time()
+    logger.info(f"📤 Batch classification requested by {current_user.name}: {len(files)} files")
+    
+    if len(files) > 10:
+        logger.warning(f"❌ Batch too large: {len(files)} files")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Too many files: {len(files)}. Maximum: 10 files per batch"
+        )
+    
+    results = []
+    successful = 0
+    failed = 0
+    
+    for idx, file in enumerate(files, 1):
+        temp_path = None
+        try:
+            logger.info(f"Processing batch file {idx}/{len(files)}: {file.filename}")
+            
+            file_ext = Path(file.filename).suffix.lstrip('.').lower()
+            
+            # Save temporarily
+            with tempfile.NamedTemporaryFile(suffix=f'.{file_ext}', delete=False) as tmp:
+                contents = await file.read()
+                tmp.write(contents)
+                temp_path = tmp.name
+            
+            # Extract text
+            extracted_text = extract_text(temp_path)
+            
+            if extracted_text and extracted_text.strip():
+                # Classify
+                classification_result = classify_text(
+                    text=extracted_text,
+                    candidate_labels=None,
+                    confidence_threshold=confidence_threshold,
+                    classification_method=classification_method
+                )
+                
+                results.append({
+                    "filename": file.filename,
+                    "status_code": status.HTTP_200_OK,
+                    "status": "success",
+                    "classification": classification_result,
+                    "text_length": len(extracted_text)
+                })
+                successful += 1
+                logger.info(f"✓ File {idx} classified: {classification_result['label']}")
+            else:
+                results.append({
+                    "filename": file.filename,
+                    "status_code": status.HTTP_400_BAD_REQUEST,
+                    "status": "failed",
+                    "error": "No text could be extracted"
+                })
+                failed += 1
+        
+        except Exception as e:
+            logger.error(f"Error processing batch file {idx}: {e}")
+            results.append({
+                "filename": file.filename,
+                "status_code": status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "status": "failed",
+                "error": str(e)
+            })
+            failed += 1
+        
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except:
+                    pass
+    
+    total_time = time.time() - start_time
+    logger.info(f"✓ Batch processing complete: {successful} succeeded, {failed} failed ({total_time:.2f}s)")
+    
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": f"Batch processing complete: {successful} succeeded, {failed} failed",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "batch_stats": {
+            "total_files": len(files),
+            "successful": successful,
+            "failed": failed,
+            "processing_time_seconds": round(total_time, 2),
+            "user": current_user.name
+        },
+        "results": results
+    }
+
+
+@app.get("/api/supported-file-types", tags=["Information"])
+async def get_supported_file_types():
+    """Get list of supported file types for document classification."""
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": "Supported file types retrieved successfully",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "supported_types": SUPPORTED_FILE_TYPES,
+        "total_types": len(SUPPORTED_FILE_TYPES)
+    }
+
+
+@app.get("/api/classification-status", tags=["Information"])
+async def classification_status():
+    """Check if document classification service is available."""
+    service_available = extract_text is not None and classify_text is not None
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": "Classification service status",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "service_available": service_available,
+        "classification_module": {
+            "extractor": extract_text is not None,
+            "classifier": classify_text is not None
+        }
+    }
+
 
 
 if __name__ == "__main__":

@@ -2,17 +2,55 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install base packages
-RUN pip install fastapi uvicorn joblib numpy scipy scikit-learn xgboost pandas requests
+# Set pip timeout and disable cache to speed up builds, with extended timeout for transformers
+# Also set UTF-8 encoding to avoid Windows encoding issues
+ENV PIP_DEFAULT_TIMEOUT=600 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+# Install system dependencies for ML packages
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libgomp1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install core numpy and scikit-learn first (fast)
+RUN pip install --no-cache-dir numpy==1.26.4 scikit-learn==1.8.0 joblib pandas
+
+# Install FastAPI and uvicorn (required for API)
+RUN pip install --no-cache-dir fastapi uvicorn[standard] pydantic requests python-dotenv python-multipart
+
+# Install XGBoost and ML packages
+RUN pip install --no-cache-dir xgboost==2.0.3 
+
+# Install OCR and related packages
+RUN pip install --no-cache-dir paddleocr paddlepaddle==3.2.2 easyocr pillow
+
+# Install document processing packages  
+RUN pip install --no-cache-dir nltk scipy matplotlib
+
+# Install transformers with torch (this may take a few minutes)
+RUN pip install --no-cache-dir torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir transformers==4.30.0
 
 # Copy application
 COPY ml_api_wrapper.py .
-COPY models /app/models
+COPY models/ ./models/
+COPY data/ ./data/
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8001/health')" || exit 1
+# Verify models exist on startup
+RUN ls -la /app/models/
 
+# Expose port
 EXPOSE 8001
 
+# Enhanced health check with longer timeout for model loading
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=10 \
+    CMD python -c "import requests; r=requests.get('http://localhost:8001/health'); exit(0 if r.status_code in [200, 503] else 1)" || exit 1
+
+# Run the application
 CMD ["python", "-m", "uvicorn", "ml_api_wrapper:app", "--host", "0.0.0.0", "--port", "8001"]

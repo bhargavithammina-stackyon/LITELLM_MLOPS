@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  litellm:
+    image: berriai/litellm:latest
+    container_name: litellm-proxy
+    restart: always
+    depends_on:
+      - postgres
+      - ml-api
+      - churn-mlops-be
+    ports:
+      - "4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: sk-1234
+      LITELLM_SALT_KEY: sk-litellm-salt-7f3a8c2e9d1b4f6a5e8c3d7b9a2f4e1c
+      DATABASE_URL: postgresql://myuser:mypassword@postgres:5432/mydatabase
+      STORE_MODEL_IN_DB: "False"
+      LITELLM_LOG_LEVEL: DEBUG
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    networks:
+      - litellm-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-H", "Authorization: Bearer sk-1234", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+networks:
+  litellm-network:
+    driver: bridge

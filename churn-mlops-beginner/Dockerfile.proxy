@@ -1,0 +1,52 @@
+# LiteLLM Proxy - Production Build with Python Entrypoint
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Environment setup
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    build-essential \
+    libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip
+RUN pip install --upgrade pip setuptools wheel
+
+# Install litellm
+RUN pip install --no-cache-dir \
+    "litellm[proxy]>=1.55.0,<2.0.0" \
+    uvicorn[standard] \
+    fastapi \
+    pydantic \
+    httpx \
+    prisma
+
+# Generate Prisma client binaries
+RUN python -c "import litellm; print(litellm.__path__[0])" && \
+    SCHEMA_PATH=$(python -c "import litellm, os; print(os.path.join(litellm.__path__[0], 'proxy', 'schema.prisma'))") && \
+    prisma generate --schema="$SCHEMA_PATH"
+
+# Copy entrypoint and configuration
+COPY entrypoint.py /app/entrypoint.py
+COPY litellm_config.yaml /app/config.yaml
+COPY ml_api_wrapper.py /app/ml_api_wrapper.py
+COPY models /app/models
+
+# Setup permissions
+RUN chmod +x /app/entrypoint.py && \
+    chmod -R 755 /app/models && \
+    mkdir -p /app/logs && \
+    chmod 777 /app/logs
+
+EXPOSE 4000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=45s --retries=3 \
+    CMD curl -f http://localhost:4000/ 2>/dev/null || exit 1
+
+# Start via entrypoint
+ENTRYPOINT ["python", "/app/entrypoint.py"]

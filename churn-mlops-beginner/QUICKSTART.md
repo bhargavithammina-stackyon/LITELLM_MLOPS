@@ -19,6 +19,10 @@ general_settings:
   master_key: sk-1234  # Change this in production
 ```
 
+## LOGIN CREDENTIALS
+User : admin
+pwd:   sk-1234
+
 ## Step 2: Run LiteLLM Docker Container - WORKING SOLUTION
 
 ### Using docker-compose (Recommended):
@@ -84,6 +88,7 @@ docker run -d \
   docker.litellm.ai/berriai/litellm:main-stable \
   --config /app/config.yaml
 ```
+      
 
 **Important:** Replace `/path/on/server/litellm_config.yaml` with your actual path to the config file
 
@@ -126,6 +131,9 @@ The default DATABASE_URL points to:
 ```
 postgresql://myuser:mypassword@host.docker.internal:5435/mydatabase
 ```
+
+## LITELLM_SALT_KEY for server
+LITELLM_SALT_KEY="sk-litellm-salt-7f3a8c2e9d1b4f6a5e8c3d7b9a2f4e1c"
 
 **For Windows Docker Desktop**, use `host.docker.internal` to reference the host machine.
 **For Linux**, use `localhost` or the actual PostgreSQL container IP.

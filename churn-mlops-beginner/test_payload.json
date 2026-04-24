@@ -1,5 +1,0 @@
-{
-  "model": "gpt-3.5-turbo",
-  "messages": [{"role": "user", "content": "What is 1+1?"}],
-  "max_tokens": 10
-}

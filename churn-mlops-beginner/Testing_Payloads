@@ -1,0 +1,89 @@
+#working payloads for testing in litellm platform
+
+#xgboost :
+
+{
+  "SeniorCitizen": 0,
+  "Partner": "Yes",
+  "Dependents": "No",
+  "tenure": 1,
+  "PhoneService": "No",
+  "MultipleLines": "No phone service",
+  "InternetService": "DSL",
+  "OnlineSecurity": "No",
+  "OnlineBackup": "Yes",
+  "DeviceProtection": "No",
+  "TechSupport": "No",
+  "StreamingTV": "No",
+  "StreamingMovies": "No",
+  "Contract": "Month-to-month",
+  "PaperlessBilling": "Yes",
+  "PaymentMethod": "Electronic check",
+  "MonthlyCharges": 29.85,
+  "TotalCharges": 29.85
+}
+
+#Random forest model:
+
+{
+  "SeniorCitizen": 0,
+  "Partner": "Yes",
+  "Dependents": "No",
+  "tenure": 1,
+  "PhoneService": "No",
+  "MultipleLines": "No phone service",
+  "InternetService": "DSL",
+  "OnlineSecurity": "No",
+  "OnlineBackup": "Yes",
+  "DeviceProtection": "No",
+  "TechSupport": "No",
+  "StreamingTV": "No",
+  "StreamingMovies": "No",
+  "Contract": "Month-to-month",
+  "PaperlessBilling": "Yes",
+  "PaymentMethod": "Electronic check",
+  "MonthlyCharges": 29.85,
+  "TotalCharges": 29.85
+}
+
+#paddleocr:
+
+{
+"model": "paddleocr",
+"messages": [
+{
+"role": "user",
+"content": "data:text/plain;base64,U0VSVklDRSBBR1JFRU1FTlQgQ09OVFJBQ1QNCg0KVEhJUyBTRVJWSUNFIEFHUkVFTUVOVCAoIkFncmVlbWVudCIpIGlzIG1hZGUg"
+}
+]
+}
+
+
+
+#easyocr:
+
+{
+"model": "easyocr",
+"messages": [
+{
+"role": "user",
+"content": "data:text/plain;base64,U0VSVklDRSBBR1JFRU1FTlQgQ09OVFJBQ1QNCg0KVEhJUyBTRVJWSUNFIEFHUkVFTUVOVCAoIkFncmVlbWVudCIpIGlzIG1hZGUg"
+}
+]
+}
+
+
+#bart-base-mnli payload :
+
+{
+"model": "bart-mnli-classifier",
+"messages": [
+{
+"role": "user",
+"content": "WELLS FARGO BANK Account Statement for March 2025 with deposits and withdrawals."
+}
+],
+"metadata": {
+"labels": ["bank statement", "invoice", "receipt", "payslip"]
+}
+}

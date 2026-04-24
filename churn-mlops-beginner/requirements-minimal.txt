@@ -1,0 +1,71 @@
+# Minimal requirements - Core prediction models only (no OCR, no PyTorch)
+# Use this for faster Docker builds - XGBoost & sklearn only
+# Transformers/BART classifier will be lazy-loaded if needed
+
+alembic==1.18.3
+annotated-types==0.7.0
+anyio==4.12.1
+blinker==1.9.0
+cachetools==6.2.6
+certifi==2026.1.4
+cffi==2.0.0
+charset-normalizer==3.4.4
+click==8.3.1
+cloudpickle==3.1.2
+colorama==0.4.6
+cryptography==46.0.4
+docker==7.1.0
+dynaconf==3.2.12
+fastapi==0.128.0
+filelock==3.20.3
+Flask==3.1.2
+flask-cors==6.0.2
+gitdb==4.0.12
+GitPython==3.1.46
+httptools==0.7.1
+httpx==0.28.1
+idna==3.11
+itsdangerous==2.2.0
+Jinja2==3.1.6
+joblib==1.5.3
+litestar==2.19.0
+Mako==1.3.10
+MarkupSafe==3.0.3
+msgspec==0.20.0
+multidict==6.7.1
+mypy_extensions==1.1.0
+nltk==3.9.2
+uvicorn[standard]>=0.27.0
+
+# CORE MACHINE LEARNING
+# numpy MUST be 1.26.4 - torch 2.0.1 is incompatible with numpy 2.x
+numpy==1.26.4
+pandas>=2.0.0,<3.0.0
+scikit-learn>=1.3.0
+
+# PREDICTION MODELS (sklearn-based only)
+xgboost>=2.0.0
+pillow==12.1.0
+
+# TRANSFORMER MODELS (BART Classifier & NLP)
+# torch 2.0.1 + torchvision 0.15.2 are pinned - do not upgrade without testing
+torch==2.0.1
+torchvision==0.15.2
+transformers==4.46.0
+
+# OCR & DOCUMENT PROCESSING
+opencv-python-headless==4.11.0.86
+paddlepaddle==2.6.2
+paddleocr==2.10.0
+easyocr==1.7.1
+pdfplumber>=0.10.0
+
+# API & DATABASE
+pydantic>=2.0
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+python-multipart>=0.0.7
+
+# MONITORING
+python-dotenv>=1.0
+Faker==40.1.2

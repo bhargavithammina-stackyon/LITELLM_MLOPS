@@ -1,30 +1,75 @@
 model_list:
-  # ML Models via Custom FastAPI (ml-api container running on port 8001)
-  # NOTE: For docker-compose: use http://ml-api:8001/v1
-  # NOTE: For standalone server: use http://localhost:8001/v1 or http://ml-api-ip:8001/v1
+  
+
+  # Azure OpenAI Models
+  - model_name: gpt-4o-azure
+    litellm_params:
+      model: azure/gpt-4o
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_base: https://stackyon-open-ai.openai.azure.com
+      api_version: 2025-01-01-preview
+      timeout: 600
+      max_retries: 2
+
+  # ========== CHURN PREDICTION MODELS (OpenAI-compatible via ml-api) ==========
+  # These models are proxied through ml-api which provides OpenAI-compatible /v1/chat/completions
+  
   - model_name: xgboost-churn
     litellm_params:
-      model: openai/xgboost-churn           # 'openai/' prefix is required for custom OpenAI-compatible endpoints
-      api_base: http://ml-api:8001/v1       # For docker-compose (same network), change to localhost:8001 if standalone
+      model: openai/xgboost-churn
+      api_base: http://ml-api:8001/v1
       api_key: sk-no-key-required
+      timeout: 600
+      max_retries: 2
 
   - model_name: random-forest-churn
     litellm_params:
       model: openai/random-forest-churn
-      api_base: http://ml-api:8001/v1       # For docker-compose (same network), change to localhost:8001 if standalone
+      api_base: http://ml-api:8001/v1
       api_key: sk-no-key-required
+      timeout: 600
+      max_retries: 2
+
+  # ========== OCR MODELS (OpenAI-compatible via ml-api) ==========
+  
+  - model_name: paddleocr
+    litellm_params:
+      model: openai/paddleocr
+      api_base: http://ml-api:8001/v1
+      api_key: sk-no-key-required
+      timeout: 300
+      max_retries: 1
+
+  - model_name: easyocr
+    litellm_params:
+      model: openai/easyocr
+      api_base: http://ml-api:8001/v1
+      api_key: sk-no-key-required
+      timeout: 300
+      max_retries: 1
+
+  # ========== DOCUMENT CLASSIFICATION & EXTRACTION (OpenAI-compatible via ml-api) ==========
+  
+  - model_name: bart-mnli-classifier
+    litellm_params:
+      model: openai/bart-mnli-classifier
+      api_base: http://ml-api:8001/v1
+      api_key: sk-no-key-required
+      timeout: 300
+      max_retries: 1
 
 general_settings:
   enable_admin_ui: true
   master_key: sk-1234                     # Change this to a strong secret in production!
-  store_model_in_db: true
-  store_prompts_in_spend_logs: true
-  database_connection_pool_size: 10       # Connection pool size for database
-
-# litellm_settings:                         # optional - only add if you need global overrides
-#   drop_params: true
-#   set_verbose: true
-#   # callbacks: ["prometheus"]           # remove - not standard; use env var instead
+  store_model_in_db: false                # CRITICAL: Disable database storage
+  store_prompts_in_spend_logs: false      # Disable spend log storage in DB
+  disable_server_logs_db_logging: true    # Disable server logs in DB
+  disable_reset_budget_db_logging: true   # Disable budget logging in DB
+  
+  # Authentication without database
+  # Use master key for all authentication
+  litellm_api_version: "1.0"
+  drop_params: true
 
 # database_args:                            # optional in newer versions - prefer DATABASE_URL env var
 #   database_connection: postgresql://myuser:mypassword@postgres:5432/mydatabase

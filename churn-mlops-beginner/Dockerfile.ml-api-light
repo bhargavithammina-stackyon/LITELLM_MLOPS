@@ -1,0 +1,59 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Set pip timeout and disable cache to speed up builds
+ENV PIP_DEFAULT_TIMEOUT=300 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+# Install system dependencies for ML packages
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libgomp1 \
+    curl \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libglib2.0-0t64 \
+    libgl1 \
+    libjpeg-turbo-progs \
+    && ldconfig \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install numpy FIRST to ensure correct version for torch/sklearn compatibility
+RUN pip install --no-cache-dir "numpy==1.26.4"
+
+# Install torch separately (large download, benefits from its own layer)
+RUN pip install --no-cache-dir "torch==2.0.1" "torchvision==0.15.2"
+
+# Install minimal requirements (skip torch since already installed)
+COPY requirements-minimal.txt .
+RUN pip install --no-cache-dir -r requirements-minimal.txt
+
+# Ensure numpy stays at compatible version after all installs
+RUN pip install --no-cache-dir --force-reinstall "numpy==1.26.4"
+
+# Copy application
+COPY ml_api_wrapper.py .
+COPY models/ ./models/
+COPY data/ ./data/
+
+# Verify models exist on startup
+RUN ls -la /app/models/
+
+# Expose port
+EXPOSE 8001
+
+# Disable PaddleOCR network connectivity check on import (speeds up startup)
+ENV PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+
+# Enhanced health check with longer timeout for model loading
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=10 \
+    CMD python -c "import requests; r=requests.get('http://localhost:8001/health'); exit(0 if r.status_code in [200, 503] else 1)" || exit 1
+
+# Start the API server
+CMD ["python", "ml_api_wrapper.py"]

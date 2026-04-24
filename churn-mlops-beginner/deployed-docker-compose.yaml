@@ -1,0 +1,110 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: litellm-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: mydatabase
+    volumes:
+      - /opt/postgresql:/var/lib/postgresql/data
+    ports:
+      - "5435:5432"
+    networks:
+      - litellm-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myuser"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ml-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.ml-api
+    container_name: ml-api
+    restart: always
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./models:/app/models:ro
+      - ./data:/app/data:ro
+    environment:
+      WORKERS: 2
+      LOG_LEVEL: INFO
+      PYTHONUNBUFFERED: 1
+    depends_on:
+      postgres:
+        condition: service_started
+    networks:
+      - litellm-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+
+  churn-mlops-be:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: churn-mlops-be
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+      - ./data:/app/data:ro
+    environment:
+      WORKERS: 2
+      LOG_LEVEL: INFO
+      PYTHONUNBUFFERED: 1
+    depends_on:
+      postgres:
+        condition: service_started
+    networks:
+      - litellm-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+
+  litellm:
+    build:
+      context: .
+      dockerfile: Dockerfile.proxy
+    container_name: litellm-proxy
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_started
+      ml-api:
+        condition: service_started
+      churn-mlops-be:
+        condition: service_started
+    ports:
+      - "4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: sk-1234
+      LITELLM_SALT_KEY: sk-litellm-salt-7f3a8c2e9d1b4f6a5e8c3d7b9a2f4e1c
+      DATABASE_URL: postgresql://myuser:mypassword@postgres:5432/mydatabase
+      STORE_MODEL_IN_DB: "True"
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml
+    command: ["--config", "/app/config.yaml"]
+    networks:
+      - litellm-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-H", "Authorization: Bearer sk-1234", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+networks:
+  litellm-network:
+    driver: bridge

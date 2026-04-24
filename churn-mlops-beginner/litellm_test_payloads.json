@@ -1,0 +1,391 @@
+{
+  "litellm_test_payloads": {
+    "metadata": {
+      "created": "2026-03-18",
+      "description": "Complete test payloads for LiteLLM Churn MLOPS models",
+      "ml_api_url": "http://localhost:8001",
+      "litellm_gateway_url": "http://localhost:4000",
+      "note": "Use these payloads with curl, Postman, or your API testing tool"
+    },
+    "models": {
+      "xgboost_churn": {
+        "description": "XGBoost churn prediction model",
+        "endpoint": "/v1/chat/completions",
+        "tests": [
+          {
+            "name": "High Risk Customer",
+            "payload": {
+              "model": "xgboost-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 25, \"tenure\": 2, \"monthly_charges\": 120.00, \"total_charges\": 240, \"services\": [\"internet\"]}"
+                }
+              ]
+            },
+            "expected_result": "Churn Probability > 60%"
+          },
+          {
+            "name": "Medium Risk Customer",
+            "payload": {
+              "model": "xgboost-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 45, \"tenure\": 12, \"monthly_charges\": 85.50, \"total_charges\": 1026, \"services\": [\"internet\", \"phone\"]}"
+                }
+              ]
+            },
+            "expected_result": "Churn Probability 40-60%"
+          },
+          {
+            "name": "Low Risk Customer",
+            "payload": {
+              "model": "xgboost-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 65, \"tenure\": 60, \"monthly_charges\": 50.00, \"total_charges\": 3000, \"services\": [\"internet\", \"phone\", \"tv\"]}"
+                }
+              ]
+            },
+            "expected_result": "Churn Probability < 30%"
+          },
+          {
+            "name": "Young Professional",
+            "payload": {
+              "model": "xgboost-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 35, \"tenure\": 24, \"monthly_charges\": 65.00, \"total_charges\": 1560, \"services\": [\"internet\", \"tv\"]}"
+                }
+              ]
+            },
+            "expected_result": "Prediction with probability"
+          },
+          {
+            "name": "Minimal Services",
+            "payload": {
+              "model": "xgboost-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 30, \"tenure\": 1, \"monthly_charges\": 40.00, \"total_charges\": 40, \"services\":[]}"
+                }
+              ]
+            },
+            "expected_result": "Prediction with probability"
+          }
+        ]
+      },
+      "random_forest_churn": {
+        "description": "Random Forest churn prediction model",
+        "endpoint": "/v1/chat/completions",
+        "tests": [
+          {
+            "name": "Loyal Customer",
+            "payload": {
+              "model": "random-forest-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 55, \"tenure\": 48, \"monthly_charges\": 75.00, \"total_charges\": 3600, \"services\": [\"internet\", \"phone\", \"tv\"]}"
+                }
+              ]
+            },
+            "expected_result": "Low Churn Probability"
+          },
+          {
+            "name": "At-Risk Customer",
+            "payload": {
+              "model": "random-forest-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 42, \"tenure\": 3, \"monthly_charges\": 110.00, \"total_charges\": 330, \"services\": [\"internet\"]}"
+                }
+              ]
+            },
+            "expected_result": "High Churn Probability"
+          },
+          {
+            "name": "Mid-Tenure Customer",
+            "payload": {
+              "model": "random-forest-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 50, \"tenure\": 18, \"monthly_charges\": 92.50, \"total_charges\": 1665, \"services\": [\"internet\", \"phone\"]}"
+                }
+              ]
+            },
+            "expected_result": "Medium Risk"
+          },
+          {
+            "name": "Premium Customer",
+            "payload": {
+              "model": "random-forest-churn",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"age\": 60, \"tenure\": 36, \"monthly_charges\": 150.00, \"total_charges\": 5400, \"services\": [\"internet\", \"phone\", \"tv\"]}"
+                }
+              ]
+            },
+            "expected_result": "Low Churn Probability"
+          }
+        ]
+      },
+      "bart_classifier": {
+        "description": "BART zero-shot document classifier",
+        "endpoint": "/v1/chat/completions",
+        "tests": [
+          {
+            "name": "Classify Invoice",
+            "payload": {
+              "model": "bart-mnli-classifier",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"text\": \"Invoice INV-2026-001 from ABC Corporation for services rendered\", \"labels\": [\"invoice\", \"receipt\", \"report\", \"letter\"]}"
+                }
+              ]
+            },
+            "expected_result": "invoice (highest confidence)"
+          },
+          {
+            "name": "Classify Report",
+            "payload": {
+              "model": "bart-mnli-classifier",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"text\": \"Q4 2025 Financial Performance Report with quarterly metrics and analysis\", \"labels\": [\"report\", \"invoice\", \"memo\", \"letter\"]}"
+                }
+              ]
+            },
+            "expected_result": "report (highest confidence)"
+          },
+          {
+            "name": "Classify Letter",
+            "payload": {
+              "model": "bart-mnli-classifier",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"text\": \"Dear Mr. Smith, We are writing to inform you about your account status\", \"labels\": [\"letter\", \"notice\", \"invoice\", \"memorandum\"]}"
+                }
+              ]
+            },
+            "expected_result": "letter (highest confidence)"
+          },
+          {
+            "name": "Classify Receipt",
+            "payload": {
+              "model": "bart-mnli-classifier",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "{\"text\": \"Receipt #REC-123456 Thank you for your purchase. Amount: $99.99\", \"labels\": [\"receipt\", \"invoice\", \"payment\", \"confirmation\"]}"
+                }
+              ]
+            },
+            "expected_result": "receipt or invoice (high confidence)"
+          }
+        ]
+      },
+      "paddleocr": {
+        "description": "PaddleOCR text extraction",
+        "endpoint": "/v1/chat/completions",
+        "note": "Send file path or use file upload endpoint",
+        "tests": [
+          {
+            "name": "Extract from PDF",
+            "payload": {
+              "model": "paddleocr",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/sample_document.pdf"
+                }
+              ]
+            },
+            "expected_result": "Extracted text from PDF"
+          },
+          {
+            "name": "Extract from Image",
+            "payload": {
+              "model": "paddleocr",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/scan.png"
+                }
+              ]
+            },
+            "expected_result": "Extracted text from image"
+          }
+        ]
+      },
+      "easyocr": {
+        "description": "EasyOCR alternative text extraction",
+        "endpoint": "/v1/chat/completions",
+        "tests": [
+          {
+            "name": "Extract from Document",
+            "payload": {
+              "model": "easyocr",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/document.pdf"
+                }
+              ]
+            },
+            "expected_result": "Extracted text using EasyOCR"
+          }
+        ]
+      },
+      "document_extractor": {
+        "description": "Universal document content extractor",
+        "endpoint": "/v1/chat/completions",
+        "supported_formats": [".pdf", ".txt", ".docx", ".xlsx", ".pptx", ".png", ".jpg", ".jpeg"],
+        "tests": [
+          {
+            "name": "Extract from XLSX",
+            "payload": {
+              "model": "document-extractor",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/data.xlsx"
+                }
+              ]
+            },
+            "expected_result": "Extracted table/spreadsheet data"
+          },
+          {
+            "name": "Extract from DOCX",
+            "payload": {
+              "model": "document-extractor",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/document.docx"
+                }
+              ]
+            },
+            "expected_result": "Extracted word document content"
+          },
+          {
+            "name": "Extract from PPTX",
+            "payload": {
+              "model": "document-extractor",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "/app/data/presentation.pptx"
+                }
+              ]
+            },
+            "expected_result": "Extracted slide content"
+          }
+        ]
+      }
+    },
+    "file_upload_endpoint": {
+      "description": "Upload files for OCR, extraction, and classification",
+      "endpoint": "/v1/chat/completions/with-upload",
+      "method": "POST",
+      "content_type": "multipart/form-data",
+      "fields": {
+        "file": "Binary file data",
+        "model": "Model name (string)",
+        "messages": "JSON array as string"
+      },
+      "curl_examples": [
+        {
+          "description": "Upload PDF for OCR with PaddleOCR",
+          "command": "curl -X POST http://localhost:8001/v1/chat/completions/with-upload -F \"file=@document.pdf\" -F \"model=paddleocr\" -F \"messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"Extract text\\\"}]\""
+        },
+        {
+          "description": "Upload image for classification",
+          "command": "curl -X POST http://localhost:8001/v1/chat/completions/with-upload -F \"file=@invoice.jpg\" -F \"model=bart-mnli-classifier\" -F \"messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"{\\\\\\\"labels\\\\\\\": [\\\\\\\"invoice\\\\\\\", \\\\\\\"report\\\\\\\", \\\\\\\"letter\\\\\\\"]}\\\"}]\""
+        },
+        {
+          "description": "Upload DOCX for text extraction",
+          "command": "curl -X POST http://localhost:8001/v1/chat/completions/with-upload -F \"file=@contract.docx\" -F \"model=document-extractor\" -F \"messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"Extract all text\\\"}]\""
+        }
+      ]
+    },
+    "gateway_endpoints": {
+      "description": "LiteLLM Gateway endpoints (require auth)",
+      "base_url": "http://localhost:4000",
+      "auth_header": "Authorization: Bearer sk-1234",
+      "endpoints": [
+        {
+          "path": "/health",
+          "method": "GET",
+          "description": "Gateway health check"
+        },
+        {
+          "path": "/models",
+          "method": "GET",
+          "description": "List available models"
+        },
+        {
+          "path": "/v1/chat/completions",
+          "method": "POST",
+          "description": "Main completion endpoint (same as ML API)"
+        }
+      ]
+    },
+    "health_checks": [
+      {
+        "name": "ML API Health",
+        "url": "http://localhost:8001/health",
+        "method": "GET"
+      },
+      {
+        "name": "LiteLLM Gateway Health",
+        "url": "http://localhost:4000/health",
+        "method": "GET"
+      },
+      {
+        "name": "PostgreSQL",
+        "url": "postgresql://myuser:mypassword@localhost:5435/mydatabase",
+        "method": "Connection test"
+      }
+    ],
+    "test_scenarios": {
+      "scenario_1": {
+        "name": "Complete Churn Prediction Pipeline",
+        "steps": [
+          "Test XGBoost model with high risk customer",
+          "Test Random Forest model with same customer",
+          "Compare predictions",
+          "Verify through LiteLLM gateway"
+        ]
+      },
+      "scenario_2": {
+        "name": "Document Processing Pipeline",
+        "steps": [
+          "Upload PDF document",
+          "Extract text using PaddleOCR",
+          "Classify extracted text using BART",
+          "Return classification result"
+        ]
+      },
+      "scenario_3": {
+        "name": "Multi-Model Ensemble Test",
+        "steps": [
+          "Send same customer to both churn models",
+          "Average predictions",
+          "Verify results consistency",
+          "Check response times"
+        ]
+      }
+    }
+  }
+}

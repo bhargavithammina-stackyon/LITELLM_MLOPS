@@ -1,0 +1,15 @@
+{
+  "model": "xgboost-churn",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "age": 65,
+        "tenure": 60,
+        "monthly_charges": 50.00,
+        "total_charges": 3000,
+        "services": ["internet", "phone", "tv"]
+      }
+    }
+  ]
+}

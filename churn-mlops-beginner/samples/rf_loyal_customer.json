@@ -1,0 +1,15 @@
+{
+  "model": "random-forest-churn",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "age": 55,
+        "tenure": 48,
+        "monthly_charges": 75.00,
+        "total_charges": 3600,
+        "services": ["internet", "phone", "tv"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+# ============================================================================
+# COMPLIANCE SCANNER - Complete Requirements
+# PII/PCI/PHI Detection + PaddleOCR + EasyOCR + BART Zero-Shot Classification
+# ============================================================================
+
+# Core Web Framework
+fastapi==0.104.1
+uvicorn==0.24.0
+python-multipart==0.0.6
+jinja2>=3.0.0
+
+# PII/PCI/PHI Detection & Anonymization (Presidio)
+presidio_analyzer
+presidio_anonymizer
+
+# ============================================================================
+# OCR ENGINES (replacing Tesseract - modern, faster, more accurate)
+# ============================================================================
+# Primary: PaddleOCR - Fast, layout-aware (2-5 sec)
+# Fixed versions: Avoid oneDNN compatibility issues
+paddleocr>=2.7.0.0
+paddlepaddle>=2.4.2,<2.6  # Older stable version (avoid 2.5.0+ oneDNN issues)
+
+# Fallback: EasyOCR - Robust, handwriting support (5-10 sec)
+easyocr>=1.7.0
+
+# ============================================================================
+# IMAGE PROCESSING
+# ============================================================================
+pillow>=10.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+scipy>=1.11.0
+
+# ============================================================================
+# PDF PROCESSING
+# ============================================================================
+pdfplumber>=0.10.0
+pdf2image>=1.16.0
+PyPDF2>=3.0.0
+
+# ============================================================================
+# TEXT CLASSIFICATION (Zero-Shot BART)
+# ============================================================================
+transformers>=4.35.0
+torch>=2.0.0
+huggingface-hub>=0.19.0
+
+# ============================================================================
+# UTILITIES
+# ============================================================================
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+requests>=2.31.0
+aiofiles>=23.2.0
+
+# ============================================================================
+# DEVELOPMENT & TESTING (Optional - commented for production)
+# ============================================================================
+# pytest>=7.4.0
+# pytest-asyncio>=0.21.0
+# black>=23.11.0

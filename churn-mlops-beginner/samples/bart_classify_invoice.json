@@ -1,0 +1,9 @@
+{
+  "model": "bart-mnli-classifier",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Invoice INV-2026-001 from ABC Corporation for services rendered in March 2026"
+    }
+  ]
+}
